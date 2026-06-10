@@ -1,19 +1,19 @@
 /**
  ****************************************************************************************************
  * @file        mpu.h
- * @author      ����ԭ���Ŷ�(ALIENTEK)
+ * @author      正点原子团队(ALIENTEK)
  * @version     V1.0
  * @date        2023-04-25
- * @brief       MPU�ڴ汣����������
- * @license     Copyright (c) 2020-2032, �������������ӿƼ����޹�˾
+ * @brief       MPU内存保护驱动代码
+ * @license     Copyright (c) 2020-2032, 广州市星翼电子科技有限公司
  ****************************************************************************************************
  * @attention
  *
- * ʵ��ƽ̨:����ԭ�� M100Z-M7��Сϵͳ��STM32H750��
- * ������Ƶ:www.yuanzige.com
- * ������̳:www.openedv.com
- * ��˾��ַ:www.alientek.com
- * �����ַ:openedv.taobao.com
+ * 实验平台:正点原子 M100Z-M7最小系统板STM32H750版
+ * 在线视频:www.yuanzige.com
+ * 技术论坛:www.openedv.com
+ * 公司网址:www.alientek.com
+ * 购买地址:openedv.taobao.com
  * 
  ****************************************************************************************************
  */
@@ -23,7 +23,7 @@
 
 #include "main.h"
 
-/* �������� */
+/* 函数声明 */
 uint8_t mpu_set_protection(uint32_t baseaddr, uint32_t size, uint32_t rnum, uint8_t de, uint8_t ap, uint8_t sen, uint8_t cen, uint8_t ben);
 void mpu_memory_protection(void);
 
