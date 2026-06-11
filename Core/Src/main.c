@@ -29,6 +29,7 @@
 #include "led.h"
 #include "mpu.h"
 #include "Delay.h"
+#include "BoardComm_User.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -105,6 +106,8 @@ int main(void)
   led_init();
   mpu_memory_protection();
   lcd_init();
+  BoardComm_Init();
+  (void)BoardComm_StartReceiveToIdleIT();
 	
 	lcd_display_dir(1);
   /* USER CODE END 2 */
@@ -118,34 +121,50 @@ int main(void)
     /* USER CODE BEGIN 3 */
     static uint8_t x = 0;
     static uint8_t lcd_id[12];
+    static uint8_t comm_line[32];
+    static uint32_t last_lcd_tick = 0;
+    BoardComm_State comm_state;
 
-    switch (x)
+    BoardComm_ProcessTask();
+
+    if ((HAL_GetTick() - last_lcd_tick) >= 1000U)
     {
-        case 0: lcd_clear(WHITE); break;
-        case 1: lcd_clear(BLACK); break;
-        case 2: lcd_clear(BLUE); break;
-        case 3: lcd_clear(RED); break;
-        case 4: lcd_clear(MAGENTA); break;
-        case 5: lcd_clear(GREEN); break;
-        case 6: lcd_clear(CYAN); break;
-        case 7: lcd_clear(YELLOW); break;
-        case 8: lcd_clear(BRRED); break;
-        case 9: lcd_clear(GRAY); break;
-        case 10: lcd_clear(LGRAY); break;
-        case 11: lcd_clear(BROWN); break;
+      last_lcd_tick = HAL_GetTick();
+
+      switch (x)
+      {
+          case 0: lcd_clear(WHITE); break;
+          case 1: lcd_clear(BLACK); break;
+          case 2: lcd_clear(BLUE); break;
+          case 3: lcd_clear(RED); break;
+          case 4: lcd_clear(MAGENTA); break;
+          case 5: lcd_clear(GREEN); break;
+          case 6: lcd_clear(CYAN); break;
+          case 7: lcd_clear(YELLOW); break;
+          case 8: lcd_clear(BRRED); break;
+          case 9: lcd_clear(GRAY); break;
+          case 10: lcd_clear(LGRAY); break;
+          case 11: lcd_clear(BROWN); break;
+      }
+
+      comm_state = BoardComm_GetState();
+
+      lcd_show_string(10, 40, 240, 32, 32, "MergeBlue", RED);
+      lcd_show_string(10, 80, 240, 24, 24, "UART SLAVE", RED);
+      sprintf((char *)lcd_id, "LCD ID:%04X", lcddev.id);
+      lcd_show_string(10, 110, 240, 16, 16, (char*)lcd_id, RED);
+      sprintf((char *)comm_line, "RX:%u ERR:%u", comm_state.rx_count, comm_state.error_count);
+      lcd_show_string(10, 130, 300, 16, 16, (char*)comm_line, RED);
+      sprintf((char *)comm_line, "CMD:%02X %s", comm_state.last_cmd, BoardComm_StatusText(comm_state.last_status));
+      lcd_show_string(10, 150, 300, 16, 16, (char*)comm_line, RED);
+      x++;
+
+      if (x == 12) x = 0;
+
+      LED0_TOGGLE();
     }
 
-    lcd_show_string(10, 40, 240, 32, 32, "STM32", RED);
-    lcd_show_string(10, 80, 240, 24, 24, "TFTLCD TEST", RED);
-    lcd_show_string(10, 110, 240, 16, 16, "ATOM@ALIENTEK", RED);
-    sprintf((char *)lcd_id, "LCD ID:%04X", lcddev.id);
-    lcd_show_string(10, 130, 240, 16, 16, (char*)lcd_id, RED);
-    x++;
-
-    if (x == 12) x = 0;
-
-    LED0_TOGGLE();
-    HAL_Delay(1000);
+    HAL_Delay(10);
   }
   /* USER CODE END 3 */
 }

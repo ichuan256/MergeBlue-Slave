@@ -15,6 +15,7 @@
 *.sct
 *.build_log.htm
 build_check.log
+*_build.log
 *.lst
 JLinkLog.txt
 JLinkSettings.ini
