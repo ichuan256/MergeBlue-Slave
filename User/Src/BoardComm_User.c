@@ -8,8 +8,11 @@ static volatile uint8_t board_comm_pending_cmd = 0;
 static volatile uint8_t board_comm_pending_len = 0;
 static volatile BoardComm_Status board_comm_pending_status = BOARD_COMM_OK;
 static uint8_t board_comm_pending_data[BOARD_COMM_MAX_PAYLOAD];
+static uint8_t board_comm_last_data[BOARD_COMM_MAX_PAYLOAD];
 static volatile uint32_t board_comm_rx_count = 0;
 static volatile uint32_t board_comm_error_count = 0;
+static volatile uint8_t board_comm_key_pending = 0;
+static volatile char board_comm_key_value = 0;
 
 static uint8_t BoardComm_Checksum(uint8_t cmd, const uint8_t *data, uint8_t len)
 {
@@ -131,6 +134,18 @@ void BoardComm_HandleRxIdleEvent(UART_HandleTypeDef *huart, uint16_t size)
     for (uint8_t i = 0; i < len; i++)
     {
       board_comm_pending_data[i] = data[i];
+      board_comm_last_data[i] = data[i];
+    }
+
+    for (uint8_t i = len; i < BOARD_COMM_MAX_PAYLOAD; i++)
+    {
+      board_comm_last_data[i] = 0;
+    }
+
+    if ((cmd == BOARD_COMM_CMD_KEYPAD) && (len == 1U))
+    {
+      board_comm_key_value = (char)data[0];
+      board_comm_key_pending = 1;
     }
 
     board_comm_rx_count++;
@@ -176,6 +191,10 @@ void BoardComm_ProcessTask(void)
   {
     static const uint8_t pong[] = { 'P', 'O', 'N', 'G' };
     (void)BoardComm_Send(BOARD_COMM_CMD_PONG, pong, (uint8_t)sizeof(pong));
+  }
+  else if ((status == BOARD_COMM_OK) && (cmd == BOARD_COMM_CMD_KEYPAD))
+  {
+    /* MergeBlack sends keypad events as CMD=0x10, LEN=1, DATA[0]=ASCII key. */
   }
   else
   {
@@ -233,12 +252,37 @@ BoardComm_State BoardComm_GetState(void)
   __disable_irq();
   state.last_cmd = board_comm_pending_cmd;
   state.last_len = board_comm_pending_len;
+  for (uint8_t i = 0; i < BOARD_COMM_MAX_PAYLOAD; i++)
+  {
+    state.last_data[i] = board_comm_last_data[i];
+  }
   state.last_status = board_comm_pending_status;
   state.rx_count = board_comm_rx_count;
   state.error_count = board_comm_error_count;
   __enable_irq();
 
   return state;
+}
+
+uint8_t BoardComm_TakeKeypadKey(char *key)
+{
+  uint8_t has_key;
+
+  if (key == 0)
+  {
+    return 0;
+  }
+
+  __disable_irq();
+  has_key = board_comm_key_pending;
+  if (has_key != 0U)
+  {
+    *key = (char)board_comm_key_value;
+    board_comm_key_pending = 0;
+  }
+  __enable_irq();
+
+  return has_key;
 }
 
 const char *BoardComm_StatusText(BoardComm_Status status)

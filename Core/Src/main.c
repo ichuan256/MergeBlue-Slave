@@ -30,6 +30,7 @@
 #include "mpu.h"
 #include "Delay.h"
 #include "BoardComm_User.h"
+#include "AGC_DAC_User.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -62,6 +63,68 @@ static void MPU_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static char HexNibble(uint8_t value)
+{
+  value &= 0x0FU;
+  return (value < 10U) ? (char)('0' + value) : (char)('A' + value - 10U);
+}
+
+static char PrintableChar(uint8_t value)
+{
+  return ((value >= 0x20U) && (value <= 0x7EU)) ? (char)value : '.';
+}
+
+static void FormatPayloadHex(char *line, uint8_t line_size, const uint8_t *data, uint8_t len)
+{
+  uint8_t pos = 0;
+  uint8_t show_len = len;
+
+  if ((line == 0) || (line_size == 0U))
+  {
+    return;
+  }
+
+  if (show_len > 8U)
+  {
+    show_len = 8U;
+  }
+
+  line[pos++] = 'D';
+  line[pos++] = ':';
+
+  if (show_len == 0U)
+  {
+    if (pos < (line_size - 1U))
+    {
+      line[pos++] = '-';
+    }
+  }
+
+  for (uint8_t i = 0; (i < show_len) && ((pos + 3U) < line_size); i++)
+  {
+    if (i != 0U)
+    {
+      line[pos++] = ' ';
+    }
+
+    line[pos++] = HexNibble(data[i] >> 4);
+    line[pos++] = HexNibble(data[i]);
+  }
+
+  if ((len > show_len) && ((pos + 3U) < line_size))
+  {
+    line[pos++] = '.';
+    line[pos++] = '.';
+    line[pos++] = '.';
+  }
+
+  line[pos] = '\0';
+}
+
+static uint8_t IsDigitKey(char key)
+{
+  return ((key >= '0') && (key <= '9')) ? 1U : 0U;
+}
 
 /* USER CODE END 0 */
 
@@ -106,10 +169,13 @@ int main(void)
   led_init();
   mpu_memory_protection();
   lcd_init();
+  (void)AGC_DAC_Init();
   BoardComm_Init();
   (void)BoardComm_StartReceiveToIdleIT();
 	
 	lcd_display_dir(1);
+	
+	AGC_DAC_SetOutputMv(200);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -123,9 +189,31 @@ int main(void)
     static uint8_t lcd_id[12];
     static uint8_t comm_line[32];
     static uint32_t last_lcd_tick = 0;
+    static uint32_t agc_input_mv = 0;
     BoardComm_State comm_state;
+    char keypad_key;
 
     BoardComm_ProcessTask();
+
+    while (BoardComm_TakeKeypadKey(&keypad_key) != 0U)
+    {
+      if (IsDigitKey(keypad_key) != 0U)
+      {
+        agc_input_mv = (agc_input_mv * 10U) + (uint32_t)(keypad_key - '0');
+        if (agc_input_mv > AGC_DAC_MAX_OUTPUT_MV)
+        {
+          agc_input_mv = AGC_DAC_MAX_OUTPUT_MV;
+        }
+      }
+      else if (keypad_key == '*')
+      {
+        agc_input_mv = 0;
+      }
+      else if (keypad_key == '#')
+      {
+        (void)AGC_DAC_SetOutputMv((uint16_t)agc_input_mv);
+      }
+    }
 
     if ((HAL_GetTick() - last_lcd_tick) >= 1000U)
     {
@@ -157,6 +245,23 @@ int main(void)
       lcd_show_string(10, 130, 300, 16, 16, (char*)comm_line, RED);
       sprintf((char *)comm_line, "CMD:%02X %s", comm_state.last_cmd, BoardComm_StatusText(comm_state.last_status));
       lcd_show_string(10, 150, 300, 16, 16, (char*)comm_line, RED);
+      if ((comm_state.last_status == BOARD_COMM_OK) &&
+          (comm_state.last_cmd == BOARD_COMM_CMD_KEYPAD) &&
+          (comm_state.last_len == 1U))
+      {
+        sprintf((char *)comm_line, "KEY:%c ASCII:%02X", PrintableChar(comm_state.last_data[0]), comm_state.last_data[0]);
+      }
+      else
+      {
+        sprintf((char *)comm_line, "KEY:-");
+      }
+      lcd_show_string(10, 170, 300, 16, 16, (char*)comm_line, RED);
+      FormatPayloadHex((char *)comm_line, (uint8_t)sizeof(comm_line), comm_state.last_data, comm_state.last_len);
+      lcd_show_string(10, 190, 300, 16, 16, (char*)comm_line, RED);
+      sprintf((char *)comm_line, "AGC IN:%umV", agc_input_mv);
+      lcd_show_string(10, 210, 300, 16, 16, (char*)comm_line, RED);
+      sprintf((char *)comm_line, "DAC:%umV CODE:%u", AGC_DAC_GetLastMv(), AGC_DAC_GetLastCode());
+      lcd_show_string(10, 230, 300, 16, 16, (char*)comm_line, RED);
       x++;
 
       if (x == 12) x = 0;

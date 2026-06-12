@@ -28,6 +28,7 @@
 
 #define BOARD_COMM_CMD_PING     0x01
 #define BOARD_COMM_CMD_PONG     0x81
+#define BOARD_COMM_CMD_KEYPAD   0x10U
 #define BOARD_COMM_CMD_ERROR    0xFF
 
 typedef enum {
@@ -41,6 +42,7 @@ typedef enum {
 typedef struct {
   uint8_t last_cmd;
   uint8_t last_len;
+  uint8_t last_data[BOARD_COMM_MAX_PAYLOAD];
   BoardComm_Status last_status;
   uint32_t rx_count;
   uint32_t error_count;
@@ -54,6 +56,7 @@ void BoardComm_ProcessTask(void);
 BoardComm_Status BoardComm_Send(uint8_t cmd, const uint8_t *data, uint8_t len);
 BoardComm_Status BoardComm_Ping(void);
 BoardComm_State BoardComm_GetState(void);
+uint8_t BoardComm_TakeKeypadKey(char *key);
 const char *BoardComm_StatusText(BoardComm_Status status);
 
 #endif
