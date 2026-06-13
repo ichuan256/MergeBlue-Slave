@@ -30,7 +30,7 @@
 #include "mpu.h"
 #include "Delay.h"
 #include "BoardComm_User.h"
-#include "AGC_DAC_User.h"
+#include "SpectrumDisplay_User.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -169,13 +169,12 @@ int main(void)
   led_init();
   mpu_memory_protection();
   lcd_init();
-  (void)AGC_DAC_Init();
   BoardComm_Init();
   (void)BoardComm_StartReceiveToIdleIT();
 	
 	lcd_display_dir(1);
 	
-	AGC_DAC_SetOutputMv(200);
+  SpectrumDisplay_Init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -185,90 +184,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    static uint8_t x = 0;
-    static uint8_t lcd_id[12];
-    static uint8_t comm_line[32];
-    static uint32_t last_lcd_tick = 0;
-    static uint32_t agc_input_mv = 0;
-    BoardComm_State comm_state;
-    char keypad_key;
-
     BoardComm_ProcessTask();
-
-    while (BoardComm_TakeKeypadKey(&keypad_key) != 0U)
-    {
-      if (IsDigitKey(keypad_key) != 0U)
-      {
-        agc_input_mv = (agc_input_mv * 10U) + (uint32_t)(keypad_key - '0');
-        if (agc_input_mv > AGC_DAC_MAX_OUTPUT_MV)
-        {
-          agc_input_mv = AGC_DAC_MAX_OUTPUT_MV;
-        }
-      }
-      else if (keypad_key == '*')
-      {
-        agc_input_mv = 0;
-      }
-      else if (keypad_key == '#')
-      {
-        (void)AGC_DAC_SetOutputMv((uint16_t)agc_input_mv);
-      }
-    }
-
-    if ((HAL_GetTick() - last_lcd_tick) >= 1000U)
-    {
-      last_lcd_tick = HAL_GetTick();
-
-      switch (x)
-      {
-          case 0: lcd_clear(WHITE); break;
-          case 1: lcd_clear(BLACK); break;
-          case 2: lcd_clear(BLUE); break;
-          case 3: lcd_clear(RED); break;
-          case 4: lcd_clear(MAGENTA); break;
-          case 5: lcd_clear(GREEN); break;
-          case 6: lcd_clear(CYAN); break;
-          case 7: lcd_clear(YELLOW); break;
-          case 8: lcd_clear(BRRED); break;
-          case 9: lcd_clear(GRAY); break;
-          case 10: lcd_clear(LGRAY); break;
-          case 11: lcd_clear(BROWN); break;
-      }
-
-      comm_state = BoardComm_GetState();
-
-      lcd_show_string(10, 40, 240, 32, 32, "MergeBlue", RED);
-      lcd_show_string(10, 80, 240, 24, 24, "UART SLAVE", RED);
-      sprintf((char *)lcd_id, "LCD ID:%04X", lcddev.id);
-      lcd_show_string(10, 110, 240, 16, 16, (char*)lcd_id, RED);
-      sprintf((char *)comm_line, "RX:%u ERR:%u", comm_state.rx_count, comm_state.error_count);
-      lcd_show_string(10, 130, 300, 16, 16, (char*)comm_line, RED);
-      sprintf((char *)comm_line, "CMD:%02X %s", comm_state.last_cmd, BoardComm_StatusText(comm_state.last_status));
-      lcd_show_string(10, 150, 300, 16, 16, (char*)comm_line, RED);
-      if ((comm_state.last_status == BOARD_COMM_OK) &&
-          (comm_state.last_cmd == BOARD_COMM_CMD_KEYPAD) &&
-          (comm_state.last_len == 1U))
-      {
-        sprintf((char *)comm_line, "KEY:%c ASCII:%02X", PrintableChar(comm_state.last_data[0]), comm_state.last_data[0]);
-      }
-      else
-      {
-        sprintf((char *)comm_line, "KEY:-");
-      }
-      lcd_show_string(10, 170, 300, 16, 16, (char*)comm_line, RED);
-      FormatPayloadHex((char *)comm_line, (uint8_t)sizeof(comm_line), comm_state.last_data, comm_state.last_len);
-      lcd_show_string(10, 190, 300, 16, 16, (char*)comm_line, RED);
-      sprintf((char *)comm_line, "AGC IN:%umV", agc_input_mv);
-      lcd_show_string(10, 210, 300, 16, 16, (char*)comm_line, RED);
-      sprintf((char *)comm_line, "DAC:%umV CODE:%u", AGC_DAC_GetLastMv(), AGC_DAC_GetLastCode());
-      lcd_show_string(10, 230, 300, 16, 16, (char*)comm_line, RED);
-      x++;
-
-      if (x == 12) x = 0;
-
-      LED0_TOGGLE();
-    }
-
+    SpectrumDisplay_Task();
     HAL_Delay(10);
   }
   /* USER CODE END 3 */

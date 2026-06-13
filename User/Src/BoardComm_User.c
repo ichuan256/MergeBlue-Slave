@@ -196,6 +196,13 @@ void BoardComm_ProcessTask(void)
   {
     /* MergeBlack sends keypad events as CMD=0x10, LEN=1, DATA[0]=ASCII key. */
   }
+  else if ((status == BOARD_COMM_OK) &&
+           ((cmd == BOARD_COMM_CMD_SYS_STATUS) ||
+            (cmd == BOARD_COMM_CMD_SWEEP_POINT) ||
+            (cmd == BOARD_COMM_CMD_SWEEP_RESULT)))
+  {
+    /* SpectrumDisplay_User reads these frames from BoardComm_GetState(). */
+  }
   else
   {
     error_payload[0] = cmd;

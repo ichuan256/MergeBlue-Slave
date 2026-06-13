@@ -441,6 +441,11 @@
               <FilePath>../User/Src/AGC_DAC_User.c</FilePath>
             </File>
             <File>
+              <FileName>SpectrumDisplay_User.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../User/Src/SpectrumDisplay_User.c</FilePath>
+            </File>
+            <File>
               <FileName>mpu.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/BSP/MPU/mpu.c</FilePath>
